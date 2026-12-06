@@ -34,13 +34,19 @@ from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.hooks import Hooks, RunEnd, SampleEnd, TaskEnd, TaskStart, hooks
 from inspect_ai.model import (
     CachePolicy,
+    ChatMessage,
+    ChatMessageAssistant,
     ChatMessageUser,
+    ContentReasoning,
     GenerateConfig,
     Model,
     ModelOutput,
     ResponseSchema,
     get_model,
 )
+from inspect_ai.model._openai import openai_chat_message
+from inspect_ai.model._openrouter_reasoning import reasoning_to_openrouter_reasoning_details
+from inspect_ai.model._providers.openrouter import OpenRouterAPI
 from inspect_ai.scorer import Score, Target, accuracy, mean, scorer, stderr
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import json_schema
@@ -255,8 +261,38 @@ APP_HEADERS = {
 }
 
 
+def _gemini_replay(name: str) -> bool:
+    return name.startswith("openrouter/google/gemini-")
+
+
+def _gemini_reasoning_details(content: ContentReasoning) -> dict:
+    replay = reasoning_to_openrouter_reasoning_details(content) or {}
+    for detail in replay.get("reasoning_details", []):
+        if re.fullmatch(r"(?:google-gemini-v1)+", detail.get("format") or ""):
+            detail["format"] = "google-gemini-v1"
+    return replay
+
+
+def _preserve_gemini_reasoning(api: OpenRouterAPI) -> None:
+    original = api.messages_to_openai
+
+    async def messages_to_openai(messages: list[ChatMessage]):
+        if any(m.role == "tool" or getattr(m, "tool_calls", None) for m in messages):
+            return await original(messages)
+        # Inspect strips Gemini reasoning to work around a tool-call signature bug. -- PI/OpenAI
+        encoded = []
+        for message in messages:
+            wire = await openai_chat_message(message, reasoning_handler=_gemini_reasoning_details)
+            if isinstance(message, ChatMessageAssistant) and "reasoning_details" in wire:
+                wire["content"] = message.text
+            encoded.append(wire)
+        return encoded
+
+    api.messages_to_openai = messages_to_openai
+
+
 def _openrouter_model(name: str) -> Model:
-    return get_model(
+    model = get_model(
         name,
         stream=True,
         # read is per chunk, not per request, so a model that thinks for an hour is fine and only
@@ -264,6 +300,10 @@ def _openrouter_model(name: str) -> Model:
         # hours on ESTAB sockets that never delivered another byte.
         http_client=httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5.0, read=300.0)),
     )
+    if _gemini_replay(name):
+        assert isinstance(model.api, OpenRouterAPI)
+        _preserve_gemini_reasoning(model.api)
+    return model
 
 
 async def _retry_stream_error(call, attempts: int = 6):
@@ -336,6 +376,9 @@ async def _finish_answer(state: TaskState, generate: Generate, quiet: dict) -> T
         content="You hit the length limit mid-answer. Continue from exactly where you stopped, "
                 "no repetition and no preamble." if partial.strip() else
                 "Thinking budget spent. Write the answer now, no more analysis."))
+    if _gemini_replay(str(state.model)):
+        # Inspect strips metadata from the wire; this keeps old failed continuations out of cache.
+        quiet = quiet | {"metadata": {"bench_continuation": "gemini-reasoning-replay"}}
     state = await generate(state, max_tokens=FINAL_ANSWER_MAX_TOKENS, extra_body=quiet)
     # Grade the whole answer. Judging the continuation alone scores the model on a fragment.
     state.output.completion = partial + _rejoin(partial, state.output.completion)
@@ -1017,8 +1060,18 @@ async def _grade(
     quiet: dict,
 ) -> BaseModel:
     """One graded pass. Every rubric id is a required field of `schema`, so none can go missing."""
-    return await _retry_stream_error(
-        lambda: _generate_grade(judge, prompt, config, pass_index, schema, quiet))
+    try:
+        return await _retry_stream_error(
+            lambda: _generate_grade(judge, prompt, config, pass_index, schema, quiet))
+    except ValidationError:
+        if judge.name != "openai/gpt-oss-120b":
+            raise
+        # CoreWeave produced invalid JSON; the same FP4 judge passed on Near AI. -- PI/OpenAI
+        route = {"provider": {"only": ["near-ai/fp4"], "allow_fallbacks": False,
+                              "require_parameters": True, "data_collection": "deny", "zdr": True}}
+        return await _retry_stream_error(lambda: _generate_grade(
+            judge, prompt, config.merge(GenerateConfig(extra_body=route)),
+            pass_index, schema, quiet | route))
 
 
 async def _generate_grade(
@@ -1182,7 +1235,7 @@ def wassname_ml_bench(
     cache_scope = cache_scope or " ".join(variant) or None
     return Task(
         dataset=bench_dataset(items, skill, follow),
-        solver=generate_tolerating_content_filter(quiet),
+        solver=generate_tolerating_content_filter((provider or {}) | quiet),
         scorer=rubric_judge(judge_model, judge_passes, judge_temperature, judge_max_tokens),
         epochs=Epochs(epochs, "mean"),
         config=GenerateConfig(
@@ -2265,6 +2318,13 @@ RELEASED = {
     "gpt-5.5": "2026-04-23", "claude-opus-4.8": "2026-05-28", "grok-4.5": "2026-07-08",
     # OpenAI's own announcement days, not AA, which lists neither.
     "gpt-4": "2023-03-14", "o1": "2024-12-05",
+    # Vendor announcements and OpenRouter listing dates; see the December journal entry.
+    "claude-fable-5.1": "2026-09-01", "gpt-6-astra": "2026-09-04",
+    "deepseek-v4.1-flash": "2026-09-10",
+    "muse-wonder": "2026-10-12", "kimi-k3.1-pro": "2026-10-23",
+    "claude-fable-5.2": "2026-11-09", "gemini-4-carbon": "2026-11-10",
+    "qwen4-max": "2026-11-16", "gpt-6.2-astra": "2026-11-17", "gpt-6.2-sol": "2026-11-17",
+    "gemini-4-neon": "2026-11-18", "glm-5.4": "2026-12-02",
 }
 
 
@@ -2631,7 +2691,7 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
         crossed = far[hi_far >= 1.0]
         # Past the date the line itself reaches 0.95, or the arrow that names that date is drawn
         # outside the axis and never appears.
-        end = max(crossed[0] if len(crossed) else far[-1], reach) + 0.04 * (hi - lo)
+        end = max(hi, crossed[0] if len(crossed) else far[-1], reach) + 0.04 * (hi - lo)
         # Room to the left of the oldest model, or its label is placed outside the axis and lands on
         # the y title: it is pinned to the edge and the placer has nowhere else to put it.
         span = (lo - 0.10 * (hi - lo), float(end))
@@ -2688,8 +2748,8 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
     subtitle = axis["subtitle"]
     if dated:
         alt = _timeline_alts(table)
-        subtitle += (f"<br>Fitted on the {fit['n']} frontier models, of {alt['n_models']} drawn. "
-                     f"The score doubles every {alt['half_front']:.0f} months")
+        subtitle += (f"<br>{alt['n_models']} models shown; labels for the most recent 90 days and "
+                     f"the {fit['n']} fitted models")
     fig.update_layout(
         title=f'{axis["title"]}<br><sub>{subtitle}<br>{len(load_items())} problems from the '
               'research of <a href="https://wassname.org">wassname</a></sub>',
@@ -2698,9 +2758,11 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
         yaxis={"title": "mean score", "range": [floor, top]},
         template="simple_white", width=size["fig_w"], height=size["fig_h"],
         margin=size["margin"])
+    label_rows = [r for r in plotted if not dated or r["x"] >= hi - 90
+                  or r["model"].split(" (")[0] in fit["models"]]
     for label in place_labels(
             [{"x": r["x"], "y": r["score"], "text": r["model"], "color": _LABEL_INK}
-             for r in sorted(plotted, key=lambda r: -r["score"])],
+             for r in sorted(label_rows, key=lambda r: -r["score"])],
             x_range=span, y_range=(floor, top),
             obstacles=[(r["x"], r["score"]) for r in plotted], **size):
         fig.add_annotation(**{**label, "x": out([label["x"]])[0]})
@@ -3251,8 +3313,22 @@ def _smoke() -> None:
     import tempfile
 
     from inspect_ai import eval as inspect_eval
-    from inspect_ai.model import ChatCompletionChoice, ChatMessageAssistant, ModelOutput
+    from inspect_ai.model import ChatCompletionChoice, ContentText, ModelOutput
+    from inspect_ai.model._openrouter_reasoning import openrouter_reasoning_details_to_reasoning
 
+    async def check_gemini_request():
+        api = OpenRouterAPI("google/gemini-4-neon", api_key="offline-test")
+        _preserve_gemini_reasoning(api)
+        details = [{"type": "reasoning.encrypted", "format": "google-gemini-v1" * 2,
+                    "data": "opaque fixture", "index": 0}]
+        partial = ChatMessageAssistant(content=[openrouter_reasoning_details_to_reasoning(details),
+                                                ContentText(text="partial")])
+        encoded = await api.messages_to_openai([partial, ChatMessageUser(content="Answer now.")])
+        assert encoded[0]["content"] == "partial", encoded[0]
+        assert encoded[0]["reasoning_details"] == [details[0] | {"format": "google-gemini-v1"}]
+        await api.aclose()
+
+    asyncio.run(check_gemini_request())
     items = load_items()
     assert items, "no items in items/"
     item = items[0]
@@ -3446,7 +3522,7 @@ def _smoke() -> None:
         assert re.match(r"ISSUE:\s*(?:none|no issues?)\b", "ISSUE: no issue.", re.I)
         print(f"smoke PASS: {len(items)} items, {log.results.total_samples} samples, "
               f"student input is exactly one parsed prompt plus exit interview, "
-              f"candidate and judge retries retain their subject, "
+              f"candidate and judge retries retain their subject, Gemini replays opaque reasoning, "
               f"invalid point scores reject, rung mismatches contribute zero, "
               f"a hit citing a line that does not exist scores zero, "
               f"weights add up\n"

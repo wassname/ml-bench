@@ -16,7 +16,7 @@
    "full": "qwen/qwen4-max",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-11-16",
    "AP#1": 0.6896643390140911,
    "CW#2": 0.8752996972297551,
    "KL#3": 0.8919780615157031,
@@ -45,7 +45,7 @@
    "full": "anthropic/claude-fable-5.2",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-11-09",
    "AP#1": 1.0073564488336522,
    "CW#2": 0.6758584885116554,
    "KL#3": 0.8380468260250981,
@@ -63,22 +63,22 @@
    "model": "gemini-4-carbon",
    "company": "Google",
    "fallback": null,
-   "score": 0.8533602153302539,
-   "+-": 0.054,
+   "score": 0.8563190800017132,
+   "+-": 0.053,
    "answered": "12/12",
    "answers/q": 1,
    "$/run": 0.578252,
    "tok/answer": 2171.3333333333335,
-   "pts/Mtok": 32.7510061149161,
+   "pts/Mtok": 32.864564016031366,
    "reasoning share": null,
    "full": "google/gemini-4-carbon",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-11-10",
    "AP#1": 0.7353101087216931,
    "CW#2": 0.5754730703621831,
    "KL#3": 0.9151917054771012,
-   "MC#4": 0.7670480340582253,
+   "MC#4": 0.8025544101157374,
    "NP#5": 1.109797388603273,
    "OL#6": 1.1933932490635832,
    "PC#7": 0.633487846513149,
@@ -103,7 +103,7 @@
    "full": "anthropic/claude-fable-5.1",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-09-01",
    "AP#1": 0.7163440817117337,
    "CW#2": 0.7813197378576361,
    "KL#3": 0.5837441650820206,
@@ -176,6 +176,35 @@
    "VJ#12": 0.8192131326875393
   },
   {
+   "model": "gemini-4-neon",
+   "company": "Google",
+   "fallback": null,
+   "score": 0.8383073156458813,
+   "+-": 0.049,
+   "answered": "12/12",
+   "answers/q": 1,
+   "$/run": 0.764418,
+   "tok/answer": 3438.6666666666665,
+   "pts/Mtok": 20.315706563733066,
+   "reasoning share": 0.6420608763086467,
+   "full": "google/gemini-4-neon",
+   "index": null,
+   "hle": null,
+   "released": "2026-11-18",
+   "AP#1": 0.6676492789292765,
+   "CW#2": 0.5419284297275477,
+   "KL#3": 0.6235578253914157,
+   "MC#4": 0.8201895017824264,
+   "NP#5": 1.0897673513678703,
+   "OL#6": 1.050499570312859,
+   "PC#7": 0.8820960946472367,
+   "SV#8": 0.8822964647971467,
+   "TR#9": 0.85742185069207,
+   "TS#10": 0.897294795225382,
+   "VG#11": 0.7403170895548143,
+   "VJ#12": 1.0066695353225308
+  },
+  {
    "model": "gpt-6-astra",
    "company": "OpenAI",
    "fallback": null,
@@ -190,7 +219,7 @@
    "full": "openai/gpt-6-astra",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-09-04",
    "AP#1": 0.7346832520010602,
    "CW#2": 0.8251586153071943,
    "KL#3": 0.6612891775364829,
@@ -248,7 +277,7 @@
    "full": "meta/muse-wonder",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-10-12",
    "AP#1": 0.6258063387228736,
    "CW#2": 0.8343952694993102,
    "KL#3": 0.7226494096601096,
@@ -335,7 +364,7 @@
    "full": "openai/gpt-6.2-sol",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-11-17",
    "AP#1": 0.7346832520010602,
    "CW#2": 0.6417425558015386,
    "KL#3": 1.0125205379503812,
@@ -364,7 +393,7 @@
    "full": "openai/gpt-6.2-astra",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-11-17",
    "AP#1": 0.7118647050861278,
    "CW#2": 0.8076362050312308,
    "KL#3": 0.7762280784534323,
@@ -415,7 +444,7 @@
    "+-": 0.051,
    "answered": "12/12",
    "answers/q": 1,
-   "$/run": 0.009833,
+   "$/run": 0.0147495,
    "tok/answer": 1455.5833333333333,
    "pts/Mtok": 41.95603400280214,
    "reasoning share": 0.3036010763153375,
@@ -553,6 +582,35 @@
    "VJ#12": 1.0073564488336522
   },
   {
+   "model": "glm-5.4",
+   "company": "Zhipu",
+   "fallback": null,
+   "score": 0.6698073662616423,
+   "+-": 0.086,
+   "answered": "12/12",
+   "answers/q": 1,
+   "$/run": 0.0821316,
+   "tok/answer": 1361.1666666666667,
+   "pts/Mtok": 41.00694050824306,
+   "reasoning share": 0.29141667687033185,
+   "full": "z-ai/glm-5.4",
+   "index": null,
+   "hle": null,
+   "released": "2026-12-02",
+   "AP#1": 0.7072166629457608,
+   "CW#2": -0.07371255570213638,
+   "KL#3": 0.6146369670591599,
+   "MC#4": 0.736515341064051,
+   "NP#5": 1.0073564488336522,
+   "OL#6": 1.1069643666710096,
+   "PC#7": 0.6788601428731748,
+   "SV#8": 0.7215710364281842,
+   "TR#9": 0.5574115541001027,
+   "TS#10": 0.5658497968455423,
+   "VG#11": 0.5070511801908114,
+   "VJ#12": 0.9079674538303953
+  },
+  {
    "model": "kimi-k3.1-pro",
    "company": "Moonshot AI",
    "fallback": null,
@@ -567,7 +625,7 @@
    "full": "moonshotai/kimi-k3.1-pro",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-10-23",
    "AP#1": 0.6707069878818688,
    "CW#2": 0.31471772504696466,
    "KL#3": 0.707335239458422,
@@ -683,7 +741,7 @@
    "full": "deepseek/deepseek-v4.1-flash",
    "index": null,
    "hle": null,
-   "released": null,
+   "released": "2026-09-10",
    "AP#1": 0.7128180912657592,
    "CW#2": -0.06046271830053619,
    "KL#3": 0.7780700983235527,
@@ -1536,40 +1594,40 @@
     "gold": 0.997,
     "gap": 1.005,
     "leniency": -0.036,
-    "judgments": 857
+    "judgments": 872
    },
    "google/gemma-4-31b-it": {
     "off_topic": 0.0103,
     "gold": 0.9901,
     "gap": 0.98,
     "leniency": -0.001,
-    "judgments": 1779
+    "judgments": 1791
    },
    "openai/gpt-oss-120b": {
     "off_topic": -0.0158,
     "gold": 0.9962,
     "gap": 1.012,
     "leniency": 0.06,
-    "judgments": 1690
+    "judgments": 1705
    },
    "qwen/qwen3.7-flash": {
     "off_topic": -0.0037,
     "gold": 0.9923,
     "gap": 0.996,
     "leniency": -0.021,
-    "judgments": 1703
+    "judgments": 1718
    },
    "thinkingmachines/inkling-small": {
     "off_topic": -0.02,
     "gold": 0.9877,
     "gap": 1.008,
     "leniency": -0.002,
-    "judgments": 1812
+    "judgments": 1827
    }
   },
   "disagreement": {
    "sd": 0.161,
-   "judgments_per_row": 101,
+   "judgments_per_row": 100,
    "se": 0.016
   },
   "dropout": {
@@ -1615,7 +1673,9 @@
    "qwen3.5-9b (skill:ml-debug-v5:loaded effort:high budget:64000)": 0.005,
    "qwen3.6-27b": 0.005,
    "qwen3.8-max": 0.005,
-   "qwen4-max": 0.005
+   "qwen4-max": 0.005,
+   "inkling": 0.001,
+   "inkling-2-mini": 0.001
   }
  },
  "uncertainty": {
@@ -1744,24 +1804,6 @@
    "why": "answer did not finish within the token budget and continuation"
   },
   {
-   "model": "gemini-4-neon",
-   "question": "KL#3",
-   "draw": 1,
-   "why": "answer did not finish within the token budget and continuation"
-  },
-  {
-   "model": "gemini-4-neon",
-   "question": "MC#4",
-   "draw": 1,
-   "why": "answer did not finish within the token budget and continuation"
-  },
-  {
-   "model": "gemini-4-neon",
-   "question": "TS#10",
-   "draw": 1,
-   "why": "answer did not finish within the token budget and continuation"
-  },
-  {
    "model": "inkling-2-mini",
    "question": "SV#8",
    "draw": 1,
@@ -1817,6 +1859,13 @@
   }
  ],
  "borrowed": {
+  "claude-fable-5.1": {
+   "from": "claude-fable-5.2",
+   "items": [
+    "VG#11"
+   ],
+   "refused": 1
+  },
   "claude-fable-5": {
    "from": "claude-fable-5.2",
    "items": [
@@ -1825,13 +1874,6 @@
     "SV#8"
    ],
    "refused": 3
-  },
-  "claude-fable-5.1": {
-   "from": "claude-fable-5.2",
-   "items": [
-    "VG#11"
-   ],
-   "refused": 1
   }
  }
 }
