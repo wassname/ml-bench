@@ -473,7 +473,7 @@
    "+-": 0.051,
    "answered": "12/12",
    "answers/q": 1,
-   "$/run": 0.009833,
+   "$/run": 0.0016845084999999999,
    "tok/answer": 1455.5833333333333,
    "pts/Mtok": 41.95603400280214,
    "reasoning share": 0.3036010763153375,
@@ -959,6 +959,35 @@
    "VJ#12": 0.9193777535515156
   },
   {
+   "model": "inkling-2-mini",
+   "company": "Thinking Machines",
+   "fallback": null,
+   "score": 0.5574856597071103,
+   "+-": 0.087,
+   "answered": "12/12",
+   "answers/q": 1,
+   "$/run": 0.01206438,
+   "tok/answer": 3542.5,
+   "pts/Mtok": 13.114223940416615,
+   "reasoning share": 0.7085391672547636,
+   "full": "thinkingmachines/inkling-2-mini",
+   "index": null,
+   "hle": null,
+   "released": "2026-11-21",
+   "AP#1": 0.7328579754233782,
+   "CW#2": 0.02086273808821479,
+   "KL#3": 0.4107177386351825,
+   "MC#4": 0.09331541393927403,
+   "NP#5": 0.8809850367942444,
+   "OL#6": 0.9884986595382466,
+   "PC#7": 0.7909693610861117,
+   "SV#8": 0.48958882624287137,
+   "TR#9": 0.6691459044332915,
+   "TS#10": 0.3278643693284342,
+   "VG#11": 0.7025786186102871,
+   "VJ#12": 0.5824432743657869
+  },
+  {
    "model": "deepseek-v4-pro-0813",
    "company": "DeepSeek",
    "fallback": null,
@@ -1285,7 +1314,7 @@
    "+-": 0.069,
    "answered": "12/12",
    "answers/q": 1,
-   "$/run": 0.011342046000000001,
+   "$/run": 0.011620314999999999,
    "tok/answer": 6870.583333333333,
    "pts/Mtok": 2.5472606547503327,
    "reasoning share": 0.538006234308101,
@@ -1418,7 +1447,6 @@
     "gpt-oss-120b",
     "qwen3.5-9b"
    ],
-   "reach": null,
    "worst": {
     "model": "glm-5.2",
     "resid": -0.2065211351716283
@@ -1427,9 +1455,7 @@
     "model": "gpt-5.6-terra",
     "resid": 0.135967045176703
    },
-   "per_year": 4.0238263054576535,
-   "half": null,
-   "reach_month": null
+   "per_year": 4.0238263054576535
   },
   "hle": {
    "slope": 0.011431350143949588,
@@ -1496,7 +1522,6 @@
     "gpt-oss-120b",
     "qwen3.5-9b"
    ],
-   "reach": null,
    "worst": {
     "model": "glm-5.2",
     "resid": -0.20277290562157713
@@ -1505,43 +1530,64 @@
     "model": "claude-haiku-4.5",
     "resid": 0.16447970981385696
    },
-   "per_year": 4.175300640077587,
-   "half": null,
-   "reach_month": null
+   "per_year": 4.175300640077587
   },
   "released": {
-   "slope": 0.0007485661733159255,
-   "intercept": -553.8535615981626,
-   "log": true,
-   "sd": 0.01683056797675199,
-   "r": 0.9994463509977651,
-   "n": 4,
-   "mean": 739330.75,
-   "sxx": 912308.75,
+   "slope": 0.0014282405051808892,
+   "intercept": -1055.8775851280618,
+   "log": false,
+   "sd": 0.10215980761711313,
+   "r": 0.8001198586304632,
+   "n": 8,
+   "mean": 739803.25,
+   "sxx": 54619.5,
    "resid": [
-    -0.006863306165186267,
-    0.016022380343510167,
-    -0.01508596544406049,
-    0.005926891265374046
+    -0.1757989447067217,
+    -0.05069881634643081,
+    0.10365050378527285,
+    0.06674169762022575,
+    0.057261831232851224,
+    0.08384702901828234,
+    -0.03902202883986683,
+    -0.04598127176346012
    ],
    "models": [
+    "glm-5.1",
+    "mimo-v2.5-pro",
+    "gpt-5.5",
+    "claude-opus-4.8",
+    "gpt-5.6-terra",
+    "claude-opus-5",
+    "claude-fable-5.2",
+    "qwen4-max"
+   ],
+   "domain": [
+    739713,
+    739936
+   ],
+   "records": [
     "gpt-4",
     "o1",
+    "gpt-oss-120b",
+    "claude-haiku-4.5",
+    "glm-5.1",
+    "mimo-v2.5-pro",
     "gpt-5.5",
-    "claude-fable-5"
+    "claude-opus-4.8",
+    "gpt-5.6-terra",
+    "claude-opus-5",
+    "claude-fable-5.2",
+    "qwen4-max"
    ],
-   "reach": "2026-09-26",
    "worst": {
-    "model": "gpt-5.5",
-    "resid": -0.01508596544406049
+    "model": "glm-5.1",
+    "resid": -0.1757989447067217
    },
    "best": {
-    "model": "o1",
-    "resid": 0.016022380343510167
+    "model": "gpt-5.5",
+    "resid": 0.10365050378527285
    },
-   "per_year": null,
-   "half": 13.21206177823643,
-   "reach_month": "September 2026"
+   "per_year": 0.5216648445173198
   }
  },
  "items": {
@@ -1622,29 +1668,29 @@
     "off_topic": -0.0076,
     "gold": 0.997,
     "gap": 1.005,
-    "leniency": -0.036,
-    "judgments": 872
+    "leniency": -0.037,
+    "judgments": 874
    },
    "google/gemma-4-31b-it": {
     "off_topic": 0.0103,
     "gold": 0.9901,
     "gap": 0.98,
     "leniency": -0.001,
-    "judgments": 1791
+    "judgments": 1793
    },
    "openai/gpt-oss-120b": {
     "off_topic": -0.0158,
     "gold": 0.9962,
     "gap": 1.012,
     "leniency": 0.06,
-    "judgments": 1705
+    "judgments": 1707
    },
    "qwen/qwen3.7-flash": {
     "off_topic": -0.0037,
     "gold": 0.9923,
     "gap": 0.996,
-    "leniency": -0.021,
-    "judgments": 1718
+    "leniency": -0.02,
+    "judgments": 1720
    },
    "thinkingmachines/inkling-small": {
     "off_topic": -0.02,
@@ -1655,7 +1701,7 @@
    }
   },
   "disagreement": {
-   "sd": 0.161,
+   "sd": 0.16,
    "judgments_per_row": 100,
    "se": 0.016
   },
@@ -1833,18 +1879,6 @@
    "why": "answer did not finish within the token budget and continuation"
   },
   {
-   "model": "inkling-2-mini",
-   "question": "SV#8",
-   "draw": 1,
-   "why": "answer did not finish within the token budget and continuation"
-  },
-  {
-   "model": "inkling-2-mini",
-   "question": "TR#9",
-   "draw": 1,
-   "why": "answer did not finish within the token budget and continuation"
-  },
-  {
    "model": "minimax-m3",
    "question": "AP#1",
    "draw": 1,
@@ -1888,6 +1922,15 @@
   }
  ],
  "borrowed": {
+  "claude-fable-5": {
+   "from": "claude-fable-5.2",
+   "items": [
+    "AP#1",
+    "OL#6",
+    "SV#8"
+   ],
+   "refused": 3
+  },
   "claude-fable-5.1": {
    "from": "claude-fable-5.2",
    "items": [
@@ -1901,15 +1944,6 @@
     "TS#10"
    ],
    "refused": 1
-  },
-  "claude-fable-5": {
-   "from": "claude-fable-5.2",
-   "items": [
-    "AP#1",
-    "OL#6",
-    "SV#8"
-   ],
-   "refused": 3
   }
  }
 }

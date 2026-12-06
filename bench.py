@@ -1963,9 +1963,7 @@ def _results(log_dir: str, judge: str) -> None:
             low, high = min(zip(fit["resid"], fit["models"])), max(zip(fit["resid"], fit["models"]))
             fit["worst"] = {"model": low[1], "resid": low[0]}
             fit["best"] = {"model": high[1], "resid": high[0]}
-            fit["per_year"] = None if fit["log"] else fit["slope"] * 365.25
-            fit["half"] = _doubling_months(fit) if fit["log"] else None
-            fit["reach_month"] = f"{date.fromisoformat(fit['reach']):%B %Y}" if fit["reach"] else None
+            fit["per_year"] = fit["slope"] * 365.25
         below = index_fit["worst"]["model"]
         lifted = [row for row in lifts if row["model"] == below and row["lift"] is not None
                   and row["variant"].startswith("effort:")]
@@ -1974,14 +1972,11 @@ def _results(log_dir: str, judge: str) -> None:
             predicted = float(_fit_at(index_fit, PUBLIC_INDEX[below])[0])
             effort_test = {"variant": lifted[0]["variant"], "score": lifted[0]["score"],
                            "predicted": predicted, "after": lifted[0]["score"] - predicted}
-        alt = _timeline_alts(table)
-        alt["first_when"] = f"{alt['first_when']:%b %Y}"
-        alt["all_reach_month"] = f"{alt['all_reach']:%b %Y}" if alt["all_reach"] else None
+
     else:
         index_png = hle_png = time_png = None
         index_fit = hle_fit = time_fit = None
         effort_test = None
-        alt = {}
     # Two different counts, and one sentence holding both read as a contradiction: "4 of 12 here.
     # The 1 it never answered". A refusal is stochastic, so with several draws a question can be
     # blocked in one draw and answered in another, and only a question blocked in every draw leaves
@@ -2137,7 +2132,7 @@ def _results(log_dir: str, judge: str) -> None:
     # what the bench itself cost. Captured whole, because the template only places them.
     tables["per_item"] = _capture(_per_item, rows, settled)
     tables["tokens"] = _capture(_tokens, log_dir)
-    ctx = {"tables": tables, "notes": notes, "alt": alt, "effort_test": effort_test,
+    ctx = {"tables": tables, "notes": notes, "effort_test": effort_test,
            "fits": ({"index": index_fit, "hle": hle_fit, "released": time_fit}
                     if comparable else {}),
            "charts": {"index": index_png and index_png.name,
@@ -2331,7 +2326,7 @@ RELEASED = {
     "muse-wonder": "2026-10-12", "kimi-k3.1-pro": "2026-10-23",
     "claude-fable-5.2": "2026-11-09", "gemini-4-carbon": "2026-11-10",
     "qwen4-max": "2026-11-16", "gpt-6.2-astra": "2026-11-17", "gpt-6.2-sol": "2026-11-17",
-    "gemini-4-neon": "2026-11-18", "glm-5.4": "2026-12-02",
+    "gemini-4-neon": "2026-11-18", "inkling-2-mini": "2026-11-21", "glm-5.4": "2026-12-02",
 }
 
 
@@ -2379,30 +2374,13 @@ def _curve(fit: dict, q):
     return line, line - se, line + se
 
 
-def _reach(fit: dict, target: float = 1.0):
-    """Where the line reaches `target`, in x units."""
-    if fit["log"]:
-        return (math.log10(target) - fit["intercept"]) / fit["slope"] if fit["slope"] > 0 else None
-    return (target - fit["intercept"]) / fit["slope"] if fit["slope"] > 0 else None
-
-
-def _doubling_months(fit: dict) -> float:
-    """Months for the score to double, which is what a log slope means."""
-    return 12 * math.log10(2) / (fit["slope"] * 365.25)
-
-
-# The models this chart fits, chosen by wassname. A running best computed from the table is not
-# the same thing: a weak model released in a quiet month sets a record here and joins the fit, which
-# put gemma-4-31b-it and glm-5.1 on the frontier and pulled the line off the flagships.
-FRONTIER = ["gpt-4", "o1", "gpt-5.5", "claude-fable-5"]
-
-
-def _running_best(table: list[dict]) -> list[tuple[int, float, str]]:
-    """wassname's frontier models, in release order, dropping any that has no score yet."""
-    return sorted((date.fromisoformat(RELEASED[name]).toordinal(), row["score"], name)
-                  for row in table
-                  for name in [row["model"].split(" (")[0]]
-                  if row["score"] is not None and name in FRONTIER)
+def _release_records(plotted: list[dict]) -> list[dict]:
+    """Best standalone score so far by launch date; a newer fallback cannot set an old record."""
+    records = []
+    for row in sorted(plotted, key=lambda r: (r["x"], -r["score"], r["model"])):
+        if not row.get("fallback") and (not records or row["score"] > records[-1]["score"]):
+            records.append(row)
+    return records
 
 
 def _frontier(table: list[dict], x: str) -> set[str]:
@@ -2623,46 +2601,17 @@ _VS_AXES = {
             "subtitle": "A model below the line does worse on wassname's own research than "
                         "its exam score predicts"},
     "released": {"stem": "timeline", "x_title": "release date",
-                 "title": "How long until a model reaches wassname's own answer?",
-                 # The caveat rides the chart, not only the page: a png gets screenshotted alone,
-                 # and this one names a year, which reads as a forecast unless the chart says no.
-                 "subtitle": "An exponential through the frontier flagships, extended to 1.00."
-                             "<br>Fitted as a straight line on log "
-                             "score. The band is one standard error on that line, and these models "
-                             "were picked to fill a table, not sampled over time"},
+                 "title": "ML benchmark score by model release date",
+                 "subtitle": "Solid: best standalone score so far. Dashed: linear fit to records "
+                             "from the final 365 days, shown only over fitted dates.<br>"
+                             "Composite fallback scores are shown as points but do not set records."},
 }
-
-
-def _timeline_alts(table: list[dict]) -> dict:
-    """The published fit is an exponential through the frontier. This is what the other two choices
-    would say: every model rather than the frontier, and a straight line in score rather than in
-    log score. Measured rather than described, so the page's caveats cannot go stale.
-    """
-    front = _running_best(table)
-    every = [(date.fromisoformat(RELEASED[name]).toordinal(), row["score"])
-             for row in table
-             for name in [row["model"].split(" (")[0]]
-             if row["score"] is not None and name in RELEASED]
-    all_lin = _fit([p[0] for p in every], [p[1] for p in every])
-    all_reach = _reach(all_lin, 1.0)
-    return {"n_models": len(every), "all_per_year": all_lin["slope"] * 365.25,
-            "all_sd": all_lin["sd"], "all_r": all_lin["r"],
-            "all_reach": date.fromordinal(int(all_reach)) if all_reach else None,
-            # The doubling time the published fit implies, and the one every model implies.
-            "half_front": _doubling_months(_fit([p[0] for p in front], [p[1] for p in front],
-                                                log=True)),
-            "half_all": _doubling_months(_fit([p[0] for p in every], [p[1] for p in every],
-                                              log=True)),
-            "first": front[0][2], "first_score": front[0][1],
-            "first_when": date.fromordinal(front[0][0]),
-            "cheap": sum(1 for _, score, _ in front if score < 0.60)}
 
 
 def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]:
     """Score against a public number, with the fit and the uncertainty of the fit.
 
-    `index` answers the sandbagging question: which models do worse here than their public score
-    says. `released` answers wassname's: when does the line reach 1.00, his own answer.
+    The release-date view shows measured records and a descriptive line, not a prediction.
     """
     import numpy as np
     import plotly.graph_objects as go
@@ -2677,40 +2626,19 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
                            if dated else known[r["model"].split(" (")[0]])}
                for r in table
                if r["score"] is not None and r["model"].split(" (")[0] in known]
-    # The date chart fits the frontier, which wassname asked for: only the models that beat every
-    # earlier one. Every model is still drawn, and only that subset is fitted. The fit is on log
-    # score, so the line is an exponential and still reaches 1.00 on a date.
-    front = _running_best(table) if dated else []
-    fit = (_fit([p[0] for p in front], [p[1] for p in front], log=True) if dated
-           else _fit([r["x"] for r in plotted], [r["score"] for r in plotted]))
-    fit["models"] = [p[2] for p in front] if dated else [r["model"] for r in plotted]
-    # Where the line reaches 1.00. Only on the date axis: an index point is not a thing to wait for,
-    # and feeding index 89 to `date.fromordinal` wrote a year 1 date into the published json.
-    reach = _reach(fit, 1.0) if dated else None
     lo = min(r["x"] for r in plotted)
     hi = max(r["x"] for r in plotted)
-    # The timeline runs out until the low edge of the band has reached 1.00 too, so the interval the
-    # chart quotes is not just the interval that fits on it. Five years is the stop, since a line
-    # this shallow can take forever. The index chart stays inside its data.
-    if dated and reach:
-        far = np.arange(lo, lo + 5 * 365, 7.0)
-        _, _, hi_far = _curve(fit, far)
-        crossed = far[hi_far >= 1.0]
-        # Past the date the line itself reaches 0.95, or the arrow that names that date is drawn
-        # outside the axis and never appears.
-        end = max(hi, crossed[0] if len(crossed) else far[-1], reach) + 0.04 * (hi - lo)
-        # Room to the left of the oldest model, or its label is placed outside the axis and lands on
-        # the y title: it is pinned to the edge and the placer has nowhere else to put it.
-        span = (lo - 0.10 * (hi - lo), float(end))
-    else:
-        span = (lo - 0.04 * (hi - lo), hi + 0.04 * (hi - lo))
-    grid = np.linspace(*span, 400)
+    span = (lo - (0.10 if dated else 0.04) * (hi - lo), hi + 0.04 * (hi - lo))
+    records = _release_records(plotted) if dated else []
+    fitted = [r for r in records if r["x"] >= hi - 365] if dated else plotted
+    fit = _fit([r["x"] for r in fitted], [r["score"] for r in fitted])
+    fit["models"] = [r["model"] for r in fitted]
+    if dated:
+        fit["domain"] = [fitted[0]["x"], fitted[-1]["x"]]
+        fit["records"] = [r["model"] for r in records]
+    grid = np.linspace(*fit.get("domain", span), 400)
     line, band_lo, band_hi = _curve(fit, grid)
-    # The date chart needs room above the 1.00 line for the crossing arrow, which is drawn 46 pixels
-    # above it and otherwise lands in the header.
-    top = max(1.14 if dated else 1.06, max(r["score"] for r in plotted) + 0.08)
-    # The date chart carries wassname's son, so its floor is 0. The page's own chart does the same,
-    # and the two have to agree.
+    top = max(1.06, max(r["score"] for r in plotted) + 0.08)
     floor = 0.0 if dated else min(min(r["score"] for r in plotted) - 0.09, float(band_lo.min()))
     # A date axis reads dates, so everything x goes over as a day string. Label placement stays in
     # ordinals, which is the unit the ranges below are in.
@@ -2718,12 +2646,17 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
         return [date.fromordinal(int(round(v))).isoformat() for v in values] if dated else list(values)
 
     fig = go.Figure()
-    # The band first, so the points and the line sit on top of it.
-    fig.add_scatter(x=out(grid) + out(grid)[::-1], y=list(band_hi) + list(band_lo[::-1]),
-                    fill="toself", fillcolor="rgba(107,114,128,0.13)", mode="lines",
-                    line={"width": 0}, hoverinfo="skip", showlegend=False)
+    if dated:
+        fig.add_scatter(x=out([r["x"] for r in records] + [hi]),
+                        y=[r["score"] for r in records] + [records[-1]["score"]],
+                        mode="lines", hoverinfo="skip", showlegend=False,
+                        line={"shape": "hv", "color": "#166534", "width": 1.5})
+    else:
+        fig.add_scatter(x=out(grid) + out(grid)[::-1], y=list(band_hi) + list(band_lo[::-1]),
+                        fill="toself", fillcolor="rgba(107,114,128,0.13)", mode="lines",
+                        line={"width": 0}, hoverinfo="skip", showlegend=False)
     fig.add_scatter(x=out(grid), y=list(line), mode="lines", hoverinfo="skip", showlegend=False,
-                    line={"color": "#4b5563", "width": 1.5, "dash": "dot"})
+                    line={"color": "#4b5563", "width": 1.5, "dash": "dash" if dated else "dot"})
     fig.add_scatter(
         x=out([r["x"] for r in plotted]), y=[r["score"] for r in plotted],
         mode="markers", showlegend=False,
@@ -2734,9 +2667,7 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
                f"AA gave it and this bench did not"
                if not dated and r["model"] in AA_EFFORT_GAP else "")
             + (f"<br>released {known[r['model'].split(' (')[0]]}" if dated else "")
-            + f"<br>{r['score'] - at:+.3f} from the line"
-            # In score units for every point drawn, which on the date chart is more points than the
-            # fit used: `fit["resid"]` there covers the fitted months only.
+            + (f"<br>{r['score'] - at:+.3f} from the line" if not dated else "")
             for r, at in zip(plotted, _curve(fit, [r["x"] for r in plotted])[0])],
         hovertemplate="%{hovertext}<extra></extra>")
     fig.add_hline(y=1.0, line={"dash": "dash", "width": 1, "color": "#9ca3af"},
@@ -2754,9 +2685,7 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
     # label placer does not know about annotations, so anything in the plot lands on a model name.
     subtitle = axis["subtitle"]
     if dated:
-        alt = _timeline_alts(table)
-        subtitle += (f"<br>{alt['n_models']} models shown; labels for the most recent 90 days and "
-                     f"the {fit['n']} fitted models")
+        subtitle += f"<br>{len(plotted)} models shown; labels for recent releases and record holders."
     fig.update_layout(
         title=f'{axis["title"]}<br><sub>{subtitle}<br>{len(load_items())} problems from the '
               'research of <a href="https://wassname.org">wassname</a></sub>',
@@ -2766,7 +2695,7 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
         template="simple_white", width=size["fig_w"], height=size["fig_h"],
         margin=size["margin"])
     label_rows = [r for r in plotted if not dated or r["x"] >= hi - 90
-                  or r["model"].split(" (")[0] in fit["models"]]
+                  or r["model"] in fit["records"]]
     for label in place_labels(
             [{"x": r["x"], "y": r["score"], "text": r["model"], "color": _LABEL_INK}
              for r in sorted(label_rows, key=lambda r: -r["score"])],
@@ -2774,25 +2703,13 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
             obstacles=[(r["x"], r["score"]) for r in plotted], **size):
         fig.add_annotation(**{**label, "x": out([label["x"]])[0]})
     fig.add_annotation(
-        text=(f"fit: {fit['r']:+.2f} correlation, "
-              + (f"doubling every {_doubling_months(fit):.0f} months" if dated
-                 else f"{fit['slope']:+.4f} score a {axis['x_unit']}")
-              + f"<br>scatter about the line {fit['sd']:.3f}"
-              + (f" in log score, over the {fit['n']} frontier models" if dated
-                 else f", over {fit['n']} models")),
+        text=(f"Recent fit: {fit['slope']*365.25:+.2f} score/year across {fit['n']} records"
+              if dated else f"fit: {fit['r']:+.2f} correlation, "
+              f"{fit['slope']:+.4f} score a {axis['x_unit']}<br>"
+              f"scatter about the line {fit['sd']:.3f}, over {fit['n']} models"),
         xref="paper", yref="paper", x=0.03 if dated else 0.99, y=0.62 if dated else 0.08,
         xanchor="left" if dated else "right", yanchor="bottom",
         showarrow=False, align="left" if dated else "right", font={"size": 11, "color": _LABEL_INK})
-    if dated and reach:
-        band = [float(q) for q in grid if _curve(fit, q)[1] <= 1.0 <= _curve(fit, q)[2]]
-        fig.add_annotation(
-            text=f"the line reaches 1.00 in {date.fromordinal(int(reach)):%b %Y}"
-                 + (f",<br>and its own uncertainty covers "
-                    f"{date.fromordinal(int(min(band))):%b %Y} to "
-                    f"{date.fromordinal(int(max(band))):%b %Y}" if band else ""),
-            xref="paper", yref="paper", x=0.03, y=0.53,
-            xanchor="left", yanchor="bottom", align="left", showarrow=False,
-            font={"size": 11, "color": "#16a34a"})
     fig.add_annotation(text=RUBRIC_VERSION, xref="paper", yref="paper", x=0.99, y=0.02,
                        xanchor="right", yanchor="bottom", showarrow=False,
                        font={"size": 10, "color": "#9ca3af"})
@@ -2801,7 +2718,7 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
                        font={"size": 10, "color": "#9ca3af"})
     png = Path(__file__).parent / "docs" / f"{axis['stem']}{suffix}.png"
     fig.write_image(png, scale=2)
-    return png, {**fit, "reach": reach and date.fromordinal(int(reach)).isoformat()}
+    return png, fit
 
 
 def _per_item(rows: dict[str, dict[str, float]], settled: set[str]) -> None:
@@ -3058,8 +2975,10 @@ def _quiet_effort(model: str) -> dict:
     """
     if model.removeprefix("openrouter/") in EFFORT_OVERRIDE:
         return EFFORT_OVERRIDE[model.removeprefix("openrouter/")]
-    record = _model_records()[model.removeprefix("openrouter/")]
-    if (record.get("reasoning") or {}).get("mandatory"):
+    name = model.removeprefix("openrouter/")
+    record = _model_records()[name]
+    # Inkling 2 Mini put deliberation in the visible answer with thinking off. -- PI/OpenAI
+    if name == "thinkingmachines/inkling-2-mini" or (record.get("reasoning") or {}).get("mandatory"):
         return _lowest_effort(model)
     return {"reasoning": {"enabled": False}}
 
@@ -3492,6 +3411,14 @@ def _smoke() -> None:
         assert _borrow(rows, {("claude-opus-5.5", "b")}, n_items=2) == {
             opus: ("openrouter/anthropic/claude-sonnet-5", {"b"})}
         assert rows[opus] == {"a": 0.8, "b": 0.1}
+        records = _release_records([
+            {"x": 1, "model": "early", "score": 0.2},
+            {"x": 2, "model": "composite", "score": 0.9, "fallback": "borrowed one answer"},
+            {"x": 3, "model": "same day weaker", "score": 0.3},
+            {"x": 3, "model": "same day best", "score": 0.4},
+            {"x": 4, "model": "regression", "score": 0.1},
+        ])
+        assert [r["model"] for r in records] == ["early", "same day best"]
         # A run at a non-default effort is its own variant, or its answers merge into the bare row.
         # Both parts show, so a skill run at a raised effort is not filed as the skill variant.
         high = {"reasoning": {"effort": "high"}}

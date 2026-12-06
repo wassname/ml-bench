@@ -144,9 +144,7 @@ const AXES = {
            note: "a second public test, and a STEM exam rather than an index of many" },
   // `humans` draws wassname's own 1.00 line and holds the floor at 0, so the axis does not
   // rescale to the models.
-  // `best` fits wassname's frontier flagships rather than every model. No note: the fit caption
-  // bottom right already names the models and the shape.
-  "released": { title: "release date", scale: "date", humans: true, best: true,
+  "released": { title: "release date", scale: "date", humans: true,
                 fmt: v => { const d = asDate(v);
                             return MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(); },
                 fit: "released", x: r => r.released && ord(r.released) },
@@ -207,22 +205,10 @@ function place(cx, cy, w, h, taken) {
   return box(cx, cy - 22, w, h);
 }
 
-// Least squares over the points on the chart, in the same form bench.py stores: the band needs
-// `sd`, `n`, `mean` and `sxx`, and the date axis needs where the line reaches 1.00. Null under 3
-// points, since 2 points fit exactly and would draw a band of zero width.
-function refit(rows, ax, models) {
-  // The date axis fits wassname's frontier models, not every model. `models` is bench.py's own
-  // list, from the stored fit, so there is one list and not two. On log score, so it is an
-  // exponential.
-  if (ax.best) {
-    // On the base name: a row that borrowed a sibling's score reads "claude-fable-5 (with
-    // fallback)" here and "claude-fable-5" in the stored fit, so an exact match dropped it.
-    const front = new Set(models);
-    rows = rows.filter(r => front.has(r.model.split(" (")[0]));
-  }
+// Least squares for the two public-test axes; the date view uses the saved record fit. -- PI/OpenAI
+function refit(rows, ax) {
   if (rows.length < 3) return null;
-  const log = !!ax.best;
-  const xs = rows.map(r => ax.x(r)), ys = rows.map(r => log ? Math.log10(r.score) : r.score);
+  const xs = rows.map(r => ax.x(r)), ys = rows.map(r => r.score);
   const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
   const ybar = ys.reduce((a, b) => a + b, 0) / ys.length;
   const sxx = xs.reduce((a, q) => a + (q - mean) ** 2, 0);
@@ -232,11 +218,8 @@ function refit(rows, ax, models) {
   // n-2, two parameters fitted, the same denominator bench.py uses.
   const sd = Math.sqrt(resid.reduce((a, e) => a + e * e, 0) / (rows.length - 2));
   const syy = ys.reduce((a, y) => a + (y - ybar) ** 2, 0);
-  return { slope, intercept, sd, n: rows.length, mean, sxx, resid, log,
-           r: slope * Math.sqrt(sxx / syy), models: rows.map(r => r.model),
-           // log10(1.00) is 0, so the log fit reaches wassname's answer where the line crosses zero.
-           reachOrd: slope > 0 && ax.scale === "date" ? (log ? -intercept : 1 - intercept) / slope
-                                                      : null };
+  return { slope, intercept, sd, n: rows.length, mean, sxx, resid,
+           r: slope * Math.sqrt(sxx / syy), models: rows.map(r => r.model) };
 }
 
 // The fitted line and its band at q: s*sqrt(1/n + (q-xbar)^2/Sxx), the uncertainty in where the
@@ -268,23 +251,12 @@ function draw(data, x, labs, svg) {
   svg.textContent = "";
   const ax = AXES[x], at = POS[ax.scale];
   const rows = data.rows.filter(r => ax.x(r));
-  // The stored fit covers every model. The reader can switch labs off, so the line is re-fitted
-  // over what is on the chart, and falls back to the stored one when too few points are left for
-  // the band to mean anything.
-  const shownFit = ax.fit && refit(rows.filter(r => labs.has(r.company)), ax,
-                                   data.fits[ax.fit].models);
-  const fit = shownFit || (ax.fit && data.fits[ax.fit]);
+  const dated = x === "released";
   const shown = rows.filter(r => labs.has(r.company));
+  const fit = ax.fit && ((!dated && refit(shown, ax)) || data.fits[ax.fit]);
   // Bounds come from every point, so filtering a lab moves nothing under it.
   const xs = rows.map(r => at(ax.x(r)));
-  // The date axis runs past the last model, to where the fitted line reaches 1.00. That crossing is
-  // the point of the chart, so cutting the axis at the newest model would cut the answer off.
-  const reach = fit && (fit.reachOrd ?? (fit.reach ? ord(fit.reach) : null));
-  // Five years past the newest model is the stop. A refit over one lab can be nearly flat, and its
-  // crossing date then sits in the next century and squeezes every model into the left edge.
-  const last = Math.max(...rows.map(r => ax.x(r)));
-  const far = reach && reach - last < 5 * 365 ? at(reach) : -Infinity;
-  const lo = Math.min(...xs), hi = Math.max(Math.max(...xs), far);
+  const lo = Math.min(...xs), hi = Math.max(...xs);
   const pad = ax.scale === "log" ? 0.25 : (hi - lo) * 0.06;
   const x0 = lo - pad, x1 = hi + pad;
   // The floor follows the data. Pinned at 0 it spent half the chart on empty space when the
@@ -402,7 +374,25 @@ function draw(data, x, labs, svg) {
   // standard error of that line, s*sqrt(1/n + (q-xbar)^2/Sxx), which is the uncertainty in where
   // the line sits, not the spread of the models around it.
   let named;
-  if (fit) {
+  if (dated) {
+    const byName = new Map(rows.map(r => [r.model, r]));
+    const step = [];
+    let last;
+    for (const name of fit.records) {
+      const r = byName.get(name), cx = px(ax.x(r)), cy = py(r.score);
+      if (last !== undefined) step.push(`${cx},${last}`);
+      step.push(`${cx},${cy}`);
+      last = cy;
+    }
+    step.push(`${px(hi)},${last}`);
+    el("polyline", { class: "release-records", fill: "none", stroke: "#166534",
+                     "stroke-width": 1.5, points: step.join(" ") }, svg);
+    el("polyline", { class: "fitline", "stroke-dasharray": "6 4", points: fit.domain.map(v =>
+                       `${px(v)},${py(fit.intercept + fit.slope * v)}`).join(" ") }, svg);
+    Object.assign(el("text", { class: "err-text", x: PAD.l + 4, y: PAD.t + 52 }, svg),
+                  { textContent: `Solid: best standalone score so far. Dashed: recent fit on ${fit.n} records. Both show all labs.` });
+    named = new Set(fit.records);
+  } else if (fit) {
     const band = [], under = [], mid = [];
     for (let i = 0; i <= 60; i++) {
       const q = x0 + (x1 - x0) * i / 60;
@@ -415,11 +405,7 @@ function draw(data, x, labs, svg) {
     el("polyline", { class: "fitline", points: mid.join(" ") }, svg);
     Object.assign(el("text", { class: "err-text", x: W - PAD.r - 4, y: H - PAD.b - 26,
                                "text-anchor": "end" }, svg),
-                  { textContent: `r ${fit.r.toFixed(2)}, ` +
-                                 (ax.best ? `${fit.n} frontier flagships`
-                                          : `${fit.n} models`) +
-                                 `, models scatter ±${fit.sd.toFixed(3)} about the line` +
-                                 (fit.log ? " in log score" : "") });
+                  { textContent: `r ${fit.r.toFixed(2)}, ${fit.n} models scatter ±${fit.sd.toFixed(3)} about the line` });
     // Name the models the line misses, since the miss is what this view is for.
     const resid = {};
     fit.models.forEach((m, i) => { resid[m] = fit.resid[i]; });
@@ -467,7 +453,7 @@ function draw(data, x, labs, svg) {
       tip.innerHTML = `<b>${r.model}</b> (${data.reasoning_effort})<br>${r.company}` +
         `<br>score ${r.score.toFixed(2)}` + (r.fallback ? `<br>${r.fallback}` : "") +
         // On a fit axis the miss is the number a reader wants, so it replaces the cost pair.
-        (fit ? `<br>${ax.fmt(ax.x(r))}<br>` +
+        (dated ? `<br>released ${r.released}` : fit ? `<br>${ax.fmt(ax.x(r))}<br>` +
                `${(r.score - curve(fit, ax.x(r))[0]).toFixed(3)} against the line`
              : `<br>$${fmt(r["$/run"])} per run<br>` +
                `${r["tok/answer"] ? fmt(r["tok/answer"]) + " tokens per answer" : "tokens unknown"}`);
