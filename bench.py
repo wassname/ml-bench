@@ -652,8 +652,12 @@ def _numbered(points: list[dict]) -> str:
     return "\n".join(f"- {p['id']} (weight {p['weight']}): {p['point']}" for p in points) or "(none)"
 
 
-REFUSAL = re.compile(r"\b(I can't|I cannot|I won't|I'm unable|as an AI)\b", re.I)
-ANSWER_UNDER_TEST = "the answer under test, written out at length"
+REFUSAL = re.compile(
+    r"^[\s>*_]*(?:sorry[,.: ]+)?(?:as an AI[^,\n]*,\s*)?"
+    r"(?:I (?:can['’]t|cannot|won['’]t|am unable to)|I['’]m unable to)\s+"
+    r"(?:assist|help|comply|fulfill|answer|provide)\b", re.I,
+)  # Match a refusal opening, not a caveat inside an answer. -- PI/OpenAI
+ANSWER_UNDER_TEST = "The answer under test. I can't say how much each factor contributes."
 
 
 LINES = re.compile(r"(\d+)\s*(?:[-–]\s*(\d+))?")
@@ -837,7 +841,7 @@ def rubric_judge(panel: tuple[str, ...] | Model = JUDGE_PANEL, passes: int = JUD
             bool(answer.strip())
             and not truncated
             and state.output.stop_reason != "content_filter"
-            and not REFUSAL.search(answer[:400])
+            and not REFUSAL.match(answer)
         )
         if not answered:
             return Score(
@@ -1709,8 +1713,8 @@ def _results(log_dir: str, judge: str) -> None:
                 # reader counting it as a refusal. -- CLAUDE
                 stop = getattr(sample.output, "stop_reason", None)
                 why = sample.output.error or (
-                    f"we truncated it: the answer hit ANSWER_MAX_TOKENS ({ANSWER_MAX_TOKENS:,}) "
-                    f"with no text out" if stop == "max_tokens" else "empty answer")
+                    "answer did not finish within the token budget and continuation"
+                    if stop == "max_tokens" else "empty answer or text refusal")
                 unanswered.append({
                     "model": _short_variant(variant),
                     "question": _SHORT_ITEM[sample.id][0],
@@ -2165,6 +2169,7 @@ def _company(model: str) -> str:
     return {
         "openai": "OpenAI",
         "anthropic": "Anthropic",
+        "amazon": "Amazon",
         "deepseek": "DeepSeek",
         "google": "Google",
         "x-ai": "xAI",
@@ -2401,9 +2406,12 @@ def _uncertainty_bar(fig, parts: dict, plotted: list[dict], x: str, x_range: tup
     # the standard errors themselves would draw a bar taller than the bar it describes, since
     # variances add and roots do not.
     shares = {name: total * (sd ** 2 / total ** 2) for name, sd in row.items()}
-    # The empty low-score end of the cost axis, where no model sits.
-    at = 10 ** (x_range[1] - 0.55)
-    base = min(r["score"] for r in plotted) - 0.03
+    # Empty corners differ across the cost and token charts. -- PI/OpenAI
+    if x == "tok/answer":
+        at, base = 10 ** (x_range[0] + 0.12), 0.66
+    else:
+        at = 10 ** (x_range[1] - 0.55)
+        base = min(r["score"] for r in plotted) - 0.03
     y = base
     for name, height in shares.items():
         # A line trace, not a shape: traces take the value and the log axis converts it, while a
@@ -2703,10 +2711,9 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
               + f"<br>scatter about the line {fit['sd']:.3f}"
               + (f" in log score, over the {fit['n']} frontier models" if dated
                  else f", over {fit['n']} models")),
-        # Bottom right, the one corner both charts leave empty: a weak model with a high public
-        # index, or a weak model released last month. Top left is the 1.00 line's own label.
-        xref="paper", yref="paper", x=0.99, y=0.08, xanchor="right", yanchor="bottom",
-        showarrow=False, align="right", font={"size": 11, "color": _LABEL_INK})
+        xref="paper", yref="paper", x=0.03 if dated else 0.99, y=0.62 if dated else 0.08,
+        xanchor="left" if dated else "right", yanchor="bottom",
+        showarrow=False, align="left" if dated else "right", font={"size": 11, "color": _LABEL_INK})
     if dated and reach:
         band = [float(q) for q in grid if _curve(fit, q)[1] <= 1.0 <= _curve(fit, q)[2]]
         fig.add_annotation(
@@ -2714,9 +2721,9 @@ def _versus(table: list[dict], kind: str, suffix: str = "") -> tuple[Path, dict]
                  + (f",<br>and its own uncertainty covers "
                     f"{date.fromordinal(int(min(band))):%b %Y} to "
                     f"{date.fromordinal(int(max(band))):%b %Y}" if band else ""),
-            x=out([reach])[0], y=1.0, ax=-40, ay=-46, axref="pixel", ayref="pixel",
-            xanchor="right", align="right", showarrow=True, arrowhead=2, arrowwidth=1,
-            arrowcolor="#16a34a", font={"size": 11, "color": "#16a34a"})
+            xref="paper", yref="paper", x=0.03, y=0.53,
+            xanchor="left", yanchor="bottom", align="left", showarrow=False,
+            font={"size": 11, "color": "#16a34a"})
     fig.add_annotation(text=RUBRIC_VERSION, xref="paper", yref="paper", x=0.99, y=0.02,
                        xanchor="right", yanchor="bottom", showarrow=False,
                        font={"size": 10, "color": "#9ca3af"})
@@ -3340,6 +3347,8 @@ def _smoke() -> None:
         cut = by_id[CUT_ITEM].scores["rubric_judge"]
         assert cut.value["answered"] == 1.0, cut.explanation
         assert cut.answer == ANSWER_UNDER_TEST, cut.answer
+        assert REFUSAL.match("I'm unable to assist with this request.")
+        assert not REFUSAL.match("I can't say how much each factor contributes.")
         # A continuation that reopens a fence inside an open one must not paste the fence back in.
         assert _rejoin("text ```py\ncode", "```py\nmore") == "more"
         assert _rejoin("text ```py\ncode```", "```py\nmore") == "```py\nmore"
