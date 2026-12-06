@@ -1659,15 +1659,16 @@ def _latest_logs(log_dir: str, judge: str | None = None):
     return [logs[i] for i in keep]
 
 
-FALLBACK_MODELS = {"claude-fable-5", "claude-fable-5.1"}
+FALLBACK_MODELS = {"claude-fable-5": None, "claude-fable-5.1": None,
+                   "claude-opus-5.5": "claude-sonnet-5"}
 
 
-def _borrow(rows: dict[str, dict[str, float]], refused: set[tuple[str, str]],
+def _borrow(rows: dict[str, dict[str, float]], blocked: set[tuple[str, str]],
             n_items: int) -> dict[str, tuple[str, set[str]]]:
     """A row whose provider blocked a question reads a sibling's score there.
 
-    Returns model -> (donor, the items the donor answered in its place). The donor is the same
-    company's best complete model, so the pair is one lab and one row cannot borrow from a rival.
+    Returns model -> (donor, the items the donor answered in its place). Use the named donor or
+    the same company's best complete model when no donor is named.
     Only a question the model was asked and refused: one it never reached stays blank, so a run
     that died partway reads as incomplete instead of being papered over.
     """
@@ -1675,12 +1676,15 @@ def _borrow(rows: dict[str, dict[str, float]], refused: set[tuple[str, str]],
                 for model, scores in rows.items() if len(scores) == n_items}
     borrowed: dict[str, tuple[str, set[str]]] = {}
     for model, scores in rows.items():
-        if _short_variant(model) not in FALLBACK_MODELS:
+        name = _short_variant(model)
+        if name not in FALLBACK_MODELS:
             continue
-        gaps = {item for name, item in refused if name == _short_variant(model)} - set(scores)
+        preferred = FALLBACK_MODELS[name]
+        gaps = {item for candidate, item in blocked if candidate == name} - set(scores)
         company = _company(_model_of(model).replace("openrouter/", ""))
         donors = sorted((mean, donor) for donor, mean in complete.items()
                         if donor != model and gaps <= set(rows[donor])
+                        and (preferred is None or _short_variant(donor) == preferred)
                         and _company(_model_of(donor).replace("openrouter/", "")) == company)
         if gaps and donors:
             donor = donors[-1][1]
@@ -1712,6 +1716,7 @@ def _results(log_dir: str, judge: str) -> None:
     # (short model name, item) the model was asked and did not answer, so the cell reads * rather
     # than blank. A cell missing from this set was never asked, e.g. the run is still going.
     refused: set[tuple[str, str]] = set()
+    blocked: set[tuple[str, str]] = set()
     words: dict[str, list[int]] = {}
     # (answer key, seat, anchored score) for the seat-leniency fit, and which seats graded a model
     # at all, which is what the own-family dropout changes.
@@ -1765,6 +1770,8 @@ def _results(log_dir: str, judge: str) -> None:
                 # every one of them reasoning, and our own cap cut it off. Naming that stops a
                 # reader counting it as a refusal. -- CLAUDE
                 stop = getattr(sample.output, "stop_reason", None)
+                if stop == "content_filter":
+                    blocked.add((_short_variant(variant), sample.id))
                 why = sample.output.error or (
                     "answer did not finish within the token budget and continuation"
                     if stop == "max_tokens" else "empty answer or text refusal")
@@ -1793,7 +1800,7 @@ def _results(log_dir: str, judge: str) -> None:
         per_row[answer.rsplit("/", 1)[0]] = per_row.get(answer.rsplit("/", 1)[0], 0) + 1
     own_answered = {model: len(scores) for model, scores in rows.items()}
     n_items = len(load_items())
-    borrowed = _borrow(rows, refused, n_items)
+    borrowed = _borrow(rows, blocked, n_items)
     # A model graded on 10 of 12 questions is not comparable to one graded on 12, so its aggregate
     # columns are blank. The row and its per-item scores stay, because how it did on the questions
     # it did answer is still worth seeing.
@@ -2320,7 +2327,7 @@ RELEASED = {
     "gpt-4": "2023-03-14", "o1": "2024-12-05",
     # Vendor announcements and OpenRouter listing dates; see the December journal entry.
     "claude-fable-5.1": "2026-09-01", "gpt-6-astra": "2026-09-04",
-    "deepseek-v4.1-flash": "2026-09-10",
+    "deepseek-v4.1-flash": "2026-09-10", "claude-opus-5.5": "2026-09-22",
     "muse-wonder": "2026-10-12", "kimi-k3.1-pro": "2026-10-23",
     "claude-fable-5.2": "2026-11-09", "gemini-4-carbon": "2026-11-10",
     "qwen4-max": "2026-11-16", "gpt-6.2-astra": "2026-11-17", "gpt-6.2-sol": "2026-11-17",
@@ -3478,6 +3485,13 @@ def _smoke() -> None:
         assert got == {"openrouter/anthropic/claude-fable-5":
                        ("openrouter/anthropic/claude-sonnet-5", {"b"})}, got
         assert rows["openrouter/anthropic/claude-fable-5"] == {"a": 0.1, "b": 0.1}, rows
+        opus = "openrouter/anthropic/claude-opus-5.5"
+        rows[opus] = {"a": 0.8}
+        rows["openrouter/anthropic/claude-fable-5.2"] = {"a": 0.99, "b": 0.99}
+        assert not _borrow(rows, set(), n_items=2) and rows[opus] == {"a": 0.8}
+        assert _borrow(rows, {("claude-opus-5.5", "b")}, n_items=2) == {
+            opus: ("openrouter/anthropic/claude-sonnet-5", {"b"})}
+        assert rows[opus] == {"a": 0.8, "b": 0.1}
         # A run at a non-default effort is its own variant, or its answers merge into the bare row.
         # Both parts show, so a skill run at a raised effort is not filed as the skill variant.
         high = {"reasoning": {"effort": "high"}}

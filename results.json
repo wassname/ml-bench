@@ -60,6 +60,35 @@
    "VJ#12": 0.9810110181212127
   },
   {
+   "model": "claude-opus-5.5 (with fallback)",
+   "company": "Anthropic",
+   "fallback": "with fallback to claude-sonnet-5 for 1/12 refused questions",
+   "score": 0.8704819330421771,
+   "+-": 0.035,
+   "answered": "11/12",
+   "answers/q": 1,
+   "$/run": 0.7592727272727273,
+   "tok/answer": 2882.2727272727275,
+   "pts/Mtok": 25.167695062461092,
+   "reasoning share": 0.3278347263838511,
+   "full": "anthropic/claude-opus-5.5",
+   "index": null,
+   "hle": null,
+   "released": "2026-09-22",
+   "AP#1": 0.7345989192436797,
+   "CW#2": 0.8741229232716301,
+   "KL#3": 0.7921960468060633,
+   "MC#4": 0.8078061995479887,
+   "NP#5": 1.0408599817912167,
+   "OL#6": 1.1143830680260611,
+   "PC#7": 0.750234089336996,
+   "SV#8": 0.7574160384714227,
+   "TR#9": 0.8963860684924405,
+   "TS#10": 0.8142196983693959,
+   "VG#11": 0.8932590502839582,
+   "VJ#12": 0.9703011128652728
+  },
+  {
    "model": "gemini-4-carbon",
    "company": "Google",
    "fallback": null,
@@ -444,7 +473,7 @@
    "+-": 0.051,
    "answered": "12/12",
    "answers/q": 1,
-   "$/run": 0.0147495,
+   "$/run": 0.009833,
    "tok/answer": 1455.5833333333333,
    "pts/Mtok": 41.95603400280214,
    "reasoning share": 0.3036010763153375,
@@ -1256,7 +1285,7 @@
    "+-": 0.069,
    "answered": "12/12",
    "answers/q": 1,
-   "$/run": 0.011620314999999999,
+   "$/run": 0.011342046000000001,
    "tok/answer": 6870.583333333333,
    "pts/Mtok": 2.5472606547503327,
    "reasoning share": 0.538006234308101,
@@ -1863,6 +1892,13 @@
    "from": "claude-fable-5.2",
    "items": [
     "VG#11"
+   ],
+   "refused": 1
+  },
+  "claude-opus-5.5": {
+   "from": "claude-sonnet-5",
+   "items": [
+    "TS#10"
    ],
    "refused": 1
   },
